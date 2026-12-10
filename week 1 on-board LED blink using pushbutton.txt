@@ -1,0 +1,92 @@
+
+#include <stdint.h>
+
+// RCC registers
+#define RCC_APB2ENR (*(volatile uint32_t*)0x40021018)
+
+// GPIOA registers
+#define GPIOA_CRL   (*(volatile uint32_t*)0x40010800)
+#define GPIOA_IDR   (*(volatile uint32_t*)0x40010808)
+
+// GPIOC registers
+#define GPIOC_CRH   (*(volatile uint32_t*)0x40011004)
+#define GPIOC_ODR   (*(volatile uint32_t*)0x4001100C)
+
+// SysTick registers
+#define SYST_CSR    (*(volatile uint32_t*)0xE000E010)
+#define SYST_RVR    (*(volatile uint32_t*)0xE000E014)
+#define SYST_CVR    (*(volatile uint32_t*)0xE000E018)
+
+void GPIO_Init(void)
+{
+    // Enable GPIOA and GPIOC clocks
+    RCC_APB2ENR |= (1U << 2) | (1U << 4);
+
+    // PA0 input (external pull-up)
+    GPIOA_CRL &= ~(0xFU << 0);
+    GPIOA_CRL |= (0x4U << 0);
+
+    // PC13 output push-pull, 2 MHz
+    GPIOC_CRH &= ~(0xFU << 20);
+    GPIOC_CRH |= (0x2U << 20);
+
+    // Initially turn LED OFF
+    GPIOC_ODR |= (1U << 13);
+}
+
+void SysTick_Init(void)
+{
+    SYST_CSR = 0;
+    SYST_RVR = 71999;
+    SYST_CVR = 0;
+    SYST_CSR = (1U << 2) | (1U << 0);
+}
+
+void Delay_500ms(void)
+{
+    for (uint32_t i = 0; i < 500; i++)
+    {
+        while ((SYST_CSR & (1U << 16)) == 0);
+    }
+}
+
+uint8_t Button_Read(void)
+{
+    return ((GPIOA_IDR & (1U << 0)) == 0);
+}
+
+void LED_ON(void)
+{
+    GPIOC_ODR &= ~(1U << 13);
+}
+
+void LED_OFF(void)
+{
+    GPIOC_ODR |= (1U << 13);
+}
+
+void setup(void)
+{
+    GPIO_Init();
+    SysTick_Init();
+}
+
+void loop(void)
+{
+    if (Button_Read())
+    {
+        LED_ON();
+        Delay_500ms();
+
+        // Check whether the button is still pressed
+        if (Button_Read())
+        {
+            LED_OFF();
+            Delay_500ms();
+        }
+    }
+    else
+    {
+        LED_OFF();
+    }
+}
